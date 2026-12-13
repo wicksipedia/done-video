@@ -7,6 +7,14 @@ clone reads the narration, and ffmpeg assembles the result into a 1080p MP4.
 It follows the [SSW done video rule](https://www.ssw.com.au/rules/done-video):
 show the pain, then show it solved.
 
+## Watch a demo
+
+Pressing **Enter** to save a draft used to erase the title. This 53-second
+demo shows the same steps before and after the fix. Turn on sound to hear
+the robot narrator explain each action before it happens.
+
+https://github.com/user-attachments/assets/00181ccc-c6ca-4173-87ed-6dfbdfabfd31
+
 ## Install
 
 ```
