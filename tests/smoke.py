@@ -111,17 +111,19 @@ def check_movie(movie, enabled, card_colours, cursor_colour):
         assert 3 <= len(active) <= 5 and active[0] > previous, f'{beat} audio missing or out of order'
         middle = previous = active[len(active) // 2]
         if beat == 'b2':
-            window = slice((middle + 10) * 3, (middle + 23) * 3)
+            window = slice((middle + 10) * 3, (middle + 40) * 3)
             assert not head[middle * 3:window.start].any(), 'The click started during narration'
-            assert (shaft & head & ~ring)[window].any(), 'Missing arrow over Save'
-            assert (ring & head & ~shaft)[window].any(), 'Missing press at the arrow tip'
+            pressed = np.flatnonzero((ring & head & ~shaft)[window])
+            assert len(pressed), 'Missing press at the arrow tip'
+            hover = (shaft & head & ~ring)[window][:pressed[0]]
+            assert len(hover) >= 16 and hover[-16:].all(), 'Hold the pointer over Save before clicking'
         if beat == 'b4':
             saved = np.all(abs(frames[:, 40, 40].astype(int) - [180, 239, 217]) < 10, axis=1)
             visible = frames[:, 87:93, 89:103].mean(axis=(1, 2, 3)) < 130
             assert not (saved | visible)[middle:middle + 10].any(), 'Enter fired during narration'
-            keycap = np.flatnonzero((saved & visible)[middle:middle + 25])
-            assert 7 <= len(keycap) <= 10, 'The keycap should survive the page change for about 900 ms'
-            assert saved[middle + 23] and not visible[middle + 23], 'The keycap did not clear'
+            transition = middle + np.flatnonzero(saved[middle:])[0]
+            assert visible[transition - 5:transition + 12].all(), 'Show Enter before and after saving'
+            assert not visible[transition + 17], 'The keycap did not clear'
         if beat in card_colours:
             card = frames[middle - 17, 8, 8]
             assert np.allclose(card, card_colours[beat], atol=8), f'Wrong card before {beat}: {card}'
@@ -159,6 +161,9 @@ def main():
             start = next(b['start'] for b in timeline['beats'] if b['id'] == action)
             if segment == 'before':
                 assert not timeline['keycaps'] and timeline['cursor'][0]['at'] >= start + 1.2
+                cursor = timeline['cursor']
+                press = next(i for i, point in enumerate(cursor) if point.get('pressed'))
+                assert cursor[press - 1]['at'] - cursor[0]['at'] >= 1, 'The pointer crossed too fast'
             else:
                 assert not timeline['clicks'] and not timeline['cursor']
                 key, = timeline['keycaps']

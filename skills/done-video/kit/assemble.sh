@@ -25,15 +25,15 @@ else
   avatar=""
 fi
 
-# A short filtered noise burst. Generated rather than sourced so there is no
-# sample to license, and quiet enough to sit under the narration.
-# Prefer a supplied click recording; fall back to a synthesised one so this
-# script still works without any audio asset alongside it.
 if [ -f clicks/click-source.wav ]; then
   cp clicks/click-source.wav "$work/click.wav"
 else
-  ffmpeg -v error -y -f lavfi -i "anoisesrc=d=0.045:c=pink:a=0.9" \
-    -af "highpass=f=900,lowpass=f=8000,afade=t=out:st=0.004:d=0.041,volume=0.8" \
+  # The mouse switch makes a softer, higher sound on release.
+  ffmpeg -v error -y -f lavfi -i "anoisesrc=r=44100:d=0.018:seed=42" \
+    -filter_complex "highpass=f=1500,asplit[down][up];
+      [down]bandpass=f=3200:t=q:w=2,afade=t=out:d=0.018:curve=qua[press];
+      [up]bandpass=f=4600:t=q:w=3,afade=t=out:d=0.012:curve=qua,adelay=85[release];
+      [press][release]amix=inputs=2:weights='1 0.55':normalize=0" \
     -ar 44100 -ac 2 "$work/click.wav"
 fi
 
@@ -114,11 +114,14 @@ build_segment() {
     graph+="[screen][pointer]overlay@pointer=x=-80:y=-80:shortest=1"
     idx=$((idx + 1))
   fi
-  while read -r key start; do
-    inputs+=(-i "cards/keycap-$name-$key.png")
-    graph+="[base$key];[base$key][$idx:v]overlay=x=(W-w)/2:y=H-h-110:enable='between(t,$start,$start+0.9)'"
+  while read -r key start duration; do
+    inputs+=(-loop 1 -framerate 30 -t "$duration" -i "cards/keycap-$name-$key.png")
+    graph+="[base$key];[$idx:v]format=rgba,fade=in:d=0.1:alpha=1,"
+    graph+="fade=out:st=$(awk -v d="$duration" 'BEGIN {print d-0.2}'):d=0.2:alpha=1,"
+    graph+="setpts=PTS+($start)/TB[cap$key];"
+    graph+="[base$key][cap$key]overlay=x=(W-w)/2:y=H-h-110:eof_action=pass"
     idx=$((idx + 1))
-  done < <(jq -r --argjson trim "$trim" '.keycaps | to_entries[] | "\(.key) \(.value.at - $trim)"' "$timeline")
+  done < <(jq -r --argjson trim "$trim" '.keycaps | to_entries[] | "\(.key) \(.value.at - $trim) \(.value.duration // 0.9)"' "$timeline")
   if [ -n "$avatar" ]; then
     "$PYTHON" avatar.py "$avatar" "$name" "$trim" "$work/$name-avatar.mov"
     inputs+=(-i "$work/$name-avatar.mov")

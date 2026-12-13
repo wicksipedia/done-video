@@ -206,15 +206,19 @@ page.on('framenavigated', (frame) => {
 });
 
 let cursorAt = { x: 40, y: 40 };
-const moveCursorTo = async (x, y, steps = 18) => {
+const moveCursorTo = async (x, y) => {
   const from = cursorAt;
-  for (let i = 1; i <= steps; i++) {
-    const t = i / steps;
+  const distance = Math.hypot(x - from.x, y - from.y);
+  const duration = Math.min(1400, 550 + distance * 0.55);
+  const start = Date.now();
+  while (true) {
+    const t = Math.min(1, (Date.now() - start) / duration);
     // easeInOutQuad keeps the start and stop soft rather than robotic.
     const e = t < 0.5 ? 2 * t * t : 1 - (-2 * t + 2) ** 2 / 2;
     const px = from.x + (x - from.x) * e;
     const py = from.y + (y - from.y) * e;
     logCursor(px, py);
+    if (t === 1) break;
     await sleep(16);
   }
   cursorAt = { x, y };
@@ -229,7 +233,7 @@ const clickWithCursor = async (locator) => {
   const x = box.x + box.width / 2;
   const y = box.y + box.height / 2;
   await moveCursorTo(x, y);
-  await sleep(180);
+  await sleep(650);
   const at = elapsed();
   logCursor(x, y, true, at);
   timeline.clicks.push(at);
@@ -237,7 +241,7 @@ const clickWithCursor = async (locator) => {
   await locator.click();
   await sleep(110);
   if (timeline.cursor.at(-1)?.pressed) logCursor(x, y);
-  await sleep(120);
+  await sleep(600);
 };
 
 const press = async (key, times = 1, delay = KEY_DELAY) => {
@@ -249,9 +253,11 @@ const press = async (key, times = 1, delay = KEY_DELAY) => {
 
 const pressWithKeycap = async (key, label = key) => {
   hideCursor();
-  timeline.keycaps.push({ at: elapsed(), label });
+  const at = elapsed();
+  await sleep(700);
   await page.keyboard.press(key);
-  await sleep(900);
+  await sleep(1500);
+  timeline.keycaps.push({ at, label, duration: elapsed() - at });
 };
 
 /**

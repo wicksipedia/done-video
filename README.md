@@ -9,11 +9,11 @@ show the pain, then show it solved.
 
 ## Watch a demo
 
-Pressing **Enter** to save a draft used to erase the title. This 43-second
+Pressing **Enter** to save a draft used to erase the title. This 49-second
 SSW demo shows the same steps before and after the fix. Turn on sound to
 hear Matt’s cloned voice as his avatar walks you through each step.
 
-https://github.com/user-attachments/assets/912ad57d-daed-438c-8fe3-118b4e46e56c
+https://github.com/user-attachments/assets/6a19bd39-4c5f-4f98-93a6-2c2663d0a9d9
 
 ## Install
 

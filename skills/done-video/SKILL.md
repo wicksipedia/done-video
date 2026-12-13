@@ -269,11 +269,15 @@ on the reference build: **~75ms, consistent to 3ms** across recordings.
 
 Playwright hides synthetic input. Use these cues to show what caused each change.
 
-- **Cursor** — Use `clickWithCursor()` to record the pointer path. Assembly
-  draws a mouse arrow and pulses a ring at its tip in sync with the click.
+- **Cursor** — Use `clickWithCursor()` to guide the viewer to the target.
+  The arrow takes longer to travel farther and rests on the control for
+  650 ms before the click. A ring marks the click. Give viewers another
+  moment to see the result before you start the next action.
 - **Keycaps** — Use `pressWithKeycap('Enter')` or `pressWithKeycap('Meta+b', '⌘ B')`
-  for action keys. The keycap stays visible for 900 ms across page loads,
-  even with `CAPTIONS=off`. Use `pressSequentially()` for ordinary typing.
+  for action keys. Viewers see the keycap 700 ms before the keypress.
+  It stays on screen through the page change and fades out 1.5 seconds
+  after the press, even with `CAPTIONS=off`. Use `pressSequentially()`
+  for ordinary typing.
 - **Outcome badges** — a cross and a tick in a corner, marking the pain and the
   fix.
 - **Captions** — drop them when there is narration. Two channels saying the
@@ -321,11 +325,9 @@ a descending run for failure, an ascending major arpeggio for success, both from
 odd-harmonic tones (`stingers.py`). Nothing to license, nothing to attribute.
 `assemble.sh` builds them on first run, so nothing is carried in the repo.
 
-Clicks: a real mouse click is a ~10ms transient with a pitched body. A 45ms
-pink-noise burst sounds like rain on a tin roof, so `assemble.sh` filters and
-fades one instead. To supply a recording, drop it at `clicks/click-source.wav`,
-trimmed to the transient, with the tail faded and the peak normalised so the mix
-level stays predictable.
+For mouse clicks, `assemble.sh` pairs a short press with a quieter release
+85 ms later. To use your own recording, trim the leading silence, fade the
+tail and normalise the peak. Save it as `clicks/click-source.wav`.
 
 ## Voice cloning, locally
 
