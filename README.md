@@ -28,6 +28,16 @@ Then ask for a done video of a fix, and the skill takes it from there.
 The capture carries a drawn cursor, keycaps for shortcuts, and outcome badges,
 because Playwright's synthetic input is otherwise invisible.
 
+## Choose a voice delivery
+
+The default `expressive` mode generates four takes per line. Among takes
+that pass the ending and pitch checks, it prefers a wider pitch range.
+Listen to the selected take before recording.
+
+For a faster render, set `VOICE_DELIVERY=standard` when you run `clone.py`
+or `harness.sh`. Standard mode keeps the first take that passes the ending
+checks. A beat's `delivery` setting in `beats.json` overrides the video setting.
+
 ## Requirements
 
 - **Apple Silicon.** The voice cloning runs on MLX, which is Metal-backed. The

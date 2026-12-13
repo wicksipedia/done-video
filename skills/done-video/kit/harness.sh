@@ -59,7 +59,7 @@ for ref in "$BEFORE_REF" "$AFTER_REF"; do
   git -C "$REPO" rev-parse --verify --quiet "$ref" >/dev/null || die "unknown ref: $ref"
 done
 
-for tool in node ffmpeg ffprobe curl; do
+for tool in node ffmpeg ffprobe curl jq; do
   command -v "$tool" >/dev/null || die "$tool is not installed"
 done
 
@@ -173,7 +173,10 @@ record() {
 
 # Narration first: the capture paces itself to these durations, so it has to
 # exist before anything is recorded. Skipped when already current.
-if [ ! -f "$HERE/timings.json" ] || [ "$HERE/beats.json" -nt "$HERE/timings.json" ]; then
+if [ ! -f "$HERE/timings.json" ] || [ "$HERE/beats.json" -nt "$HERE/timings.json" ] ||
+   ! jq -e --slurpfile script "$HERE/beats.json" --arg delivery "${VOICE_DELIVERY-expressive}" '
+      map(.delivery // "standard") == ($script[0] | map(.delivery // $delivery))
+   ' "$HERE/timings.json" >/dev/null; then
   log "generating narration"
   ( cd "$HERE" && "$PYTHON" clone.py )
 else

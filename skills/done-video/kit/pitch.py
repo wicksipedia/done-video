@@ -60,6 +60,14 @@ def median_f0(x, sr):
     return float(np.median(pitches)) if len(pitches) else 0.0
 
 
+def pitch_span_semitones(pitches, median):
+    near_voice = pitches[(pitches > median / 1.5) & (pitches < median * 1.5)]
+    if len(near_voice) < 10:
+        return 0.0
+    low, high = np.percentile(near_voice, [20, 80])
+    return float(12 * np.log2(high / low))
+
+
 def ending_rise(x, sr, window=0.45):
     """Hz the pitch climbs over the final `window`.
 

@@ -229,6 +229,22 @@ level stays predictable.
 
 ## Voice cloning, locally
 
+Use the default `expressive` delivery. For a faster render, set
+`VOICE_DELIVERY=standard` on `clone.py` or `harness.sh`. To change one
+line, add `"delivery": "standard"` or `"delivery": "expressive"` to its beat
+in `beats.json`. The beat setting takes precedence. Regenerate the narration
+before recording because a different take changes the timing.
+
+Expressive delivery compares four takes. It prioritises complete lines
+and the usual ending check. It then favours takes whose median pitch stays
+within 15 Hz of the reference and picks the widest remaining pitch span.
+Check `span_semitones` in `timings.json` and listen to the selected WAV.
+Pitch range alone cannot tell you whether the emphasis falls on the right word.
+
+For a consistent change in tone, try a livelier reference clip with its
+own exact transcript in a separate `DONE_VIDEO_HOME`. Use a fresh working
+copy so the harness cannot reuse narration from the previous reference.
+
 `mlx-audio` (MIT) driving Qwen3-TTS (**Apache 2.0**). Both allow commercial use.
 
 **Check the wrapper's licence separately from the model's.** `darrenoakey/tts`
