@@ -50,17 +50,21 @@ See [the skill](skills/done-video/SKILL.md#local-avatar) for placement controls.
 
 ## Theme the cut screens
 
-All three themes work offline and show ❌ before the fix and ✅ after it.
+You can change the theme without recording the demo again. These samples
+show the same bug and fix in each of the three offline themes.
 
-- [SSW](skills/done-video/kit/themes/ssw.css) pairs the SSW logo with a charcoal panel.
-- [Signal](skills/done-video/kit/themes/signal.css) switches from burgundy to teal.
-- [TinaCMS](skills/done-video/kit/themes/tinacms.css) puts the marks in a speech bubble above the Tina llama.
+| Theme | Before the fix | After the fix |
+| --- | --- | --- |
+| [SSW](skills/done-video/kit/themes/ssw.css) | ![SSW logo and a red cross on charcoal. Saving clears the title.](docs/themes/ssw-before.png) | ![SSW logo and a green tick on charcoal. Saving keeps the title.](docs/themes/ssw-after.png) |
+| [Signal](skills/done-video/kit/themes/signal.css) | ![Red cross on burgundy. Saving clears the title.](docs/themes/signal-before.png) | ![Green tick on teal. Saving keeps the title.](docs/themes/signal-after.png) |
+| [TinaCMS](skills/done-video/kit/themes/tinacms.css) | ![The llama's speech bubble shows a red cross. Saving clears the title.](docs/themes/tinacms-before.png) | ![The llama's speech bubble shows a green tick. Saving keeps the title.](docs/themes/tinacms-after.png) |
 
 The arrow and click ring use the accent colour on each card. SSW uses red,
 TinaCMS uses orange, and Signal changes from coral to mint. To choose a
 different pointer colour in your stylesheet, set `body { --cursor-color: #cc4141; }`.
 
 To use SSW for one video, run this in your working copy of the kit.
+Swap `ssw.css` for `signal.css` or `tinacms.css` to try another theme.
 
 ```bash
 APP_DIR=/path/to/app CARD_THEME="$PWD/themes/ssw.css" ./assemble.sh
