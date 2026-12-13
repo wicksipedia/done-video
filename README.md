@@ -9,11 +9,11 @@ show the pain, then show it solved.
 
 ## Watch a demo
 
-Pressing **Enter** to save a draft used to erase the title. This 53-second
-demo shows the same steps before and after the fix. Turn on sound to hear
-the robot narrator explain each action before it happens.
+Pressing **Enter** to save a draft used to erase the title. This 43-second
+SSW demo shows the same steps before and after the fix. Turn on sound to
+hear Matt’s cloned voice as his avatar walks you through each step.
 
-https://github.com/user-attachments/assets/00181ccc-c6ca-4173-87ed-6dfbdfabfd31
+https://github.com/user-attachments/assets/912ad57d-daed-438c-8fe3-118b4e46e56c
 
 ## Install
 
