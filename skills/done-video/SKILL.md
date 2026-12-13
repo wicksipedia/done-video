@@ -1,6 +1,6 @@
 ---
 name: done-video
-description: Record a narrated before/after demo video of a bug fix by driving the app with Playwright, cloning the presenter's voice locally, and assembling with ffmpeg. Use when asked for a done video, a before and after video, a demo video of a fix, a recording of a bug, a screen recording with narration, or to show the pain then the fix.
+description: Record and verify a narrated before/after demo of a bug fix with Playwright, local voice cloning, an optional talking avatar, and ffmpeg. Use for a done video, a before and after video, a demo of a fix, a recording of a bug, or a narrated screen recording with a floating head.
 ---
 
 # Done Video
@@ -27,8 +27,9 @@ cd "$WORK"
 | `clone.py` | Renders each line in the presenter's voice, writes `timings.json` |
 | `pitch.py` | Measures F0. Used by `clone.py`, and runnable on any wav |
 | `calibrate.py` | Moves the timeline from Node's clock onto the video's |
+| `avatar.py` | Animates local mouth poses and places the head for each beat. |
 | `assemble.sh` | Upscales, mixes, concatenates |
-| `cards.mjs` | Renders title cards |
+| `cards.mjs` | Renders the title cards, mouse pointer, and keycaps. |
 | `stingers.py` | Generates the win and lose cues |
 | `harness.sh` | Runs the whole thing unattended across two git refs |
 | `requirements.txt` | Python dependencies |
@@ -42,7 +43,10 @@ video after that reuses them. **Look here before you set anything up.**
 |---|---|---|
 | `~/.done-video/voice/ref.wav` | The presenter's reference clip | Voice setup, below |
 | `~/.done-video/voice/ref.txt` | Its transcript, word for word | Voice setup, below |
+| `~/.done-video/voice/intro.txt` | The presenter's optional opening line. | Use the wording the presenter supplies. |
 | `~/.done-video/voice/signoff.txt` | The presenter's sign-off line | Ask the presenter once |
+| `~/.done-video/avatar/` | The presenter's optional mouth poses. | See [Local avatar](#local-avatar). |
+| `~/.done-video/cards.css` | The presenter's optional cut screen theme. | See [Cut screens](#cut-screens). |
 | `~/.done-video/.venv/` | Python with `mlx-audio` and `numpy` | Requirements, below |
 | `~/.cache/huggingface/` | The voice model, about 2 GB | First `clone.py` run |
 
@@ -76,8 +80,35 @@ copy of Chromium to keep current.
 First `clone.py` run downloads roughly 2 GB: `mlx-community/Qwen3-TTS-12Hz-1.7B-Base-8bit`
 from Hugging Face, cached under `~/.cache/huggingface`.
 
-Verifying output needs `mlx-whisper` as well. It is not a pipeline dependency —
-nothing in `assemble.sh` calls it — so install it only when checking sync.
+Install `mlx-whisper` if you want to check the transcript of a finished video.
+
+## Local avatar
+
+Check `$DONE_VIDEO_HOME/avatar/` first. The default is `~/.done-video/avatar/`.
+If the directory is absent, continue without a head. If the presenter wants
+one, keep the artwork on their machine, outside the kit and the repository.
+Use `AVATAR_DIR=/absolute/path` to select a different folder or
+`AVATAR_DIR=off` to skip the avatar for one run.
+
+Use square transparent PNGs with identical dimensions. Align the eyes and
+chin across poses. Keep the crop tight around the head and leave out props.
+Start with `closed.png` at rest and `open.png` for speech. Add `small.png`
+for a slight opening and `wide.png` for the widest opening. The mouth follows
+the level of each narration WAV. It closes during pauses. Clicks and outcome
+cues have no effect. This gives syllable timing without matching phonemes.
+
+Use `sayThen()` with `clickWithCursor()` for clicks. The recorder saves
+the target's bounds. Call `await protect(input)` before typing into a field.
+For a result that appears without a click, call
+`await protect(page.getByRole('status'))` once the result is visible in
+that beat. Protect it again on later beats if the viewer still needs it.
+
+The head stays in the bottom right unless a target needs that space. It
+moves to the bottom left for the whole beat and disappears if both corners
+are busy. Title cards stay clear. To adjust a shot after recording, set
+`"avatar": "left"`, `"right"`, or `"off"` on the beat in `beats.json` and
+rerun `APP_DIR=/path/to/app ./assemble.sh`. Remove the field to restore
+automatic placement.
 
 ## Voice setup
 
@@ -127,6 +158,15 @@ warmer.
 - A page for the intro and outro to rest on, as `PR_URL`. A pull request reads
   well because it names the change without narration having to
 
+## Introduce the presenter
+
+Before you run `clone.py`, check the presenter's voice folder for `intro.txt`
+and `signoff.txt`. Copy the saved lines verbatim into the first and
+last beats of the working `beats.json`, including for previews. If the
+presenter identifies the narrator as their AI, keep that distinction in
+the opening caption too. If there is no saved intro, write one using the
+presenter's preferred name. Replace every `PRESENTER NAME` placeholder.
+
 ## Every video ends with an outro
 
 Two beats, always, after the demo lands:
@@ -144,12 +184,44 @@ Hold the card about a second and a half after the last word. Four seconds of
 silence reads as the file having failed rather than ended, and `-t` on the
 finished mp4 trims it without a re-encode.
 
+## Explain each screen change before it happens
+
+Before any action that changes the view, tell the viewer what you'll do
+and what you expect to see. Name the control, key, or gesture and its
+destination or purpose. Keep the current screen visible until the line
+ends. Perform the action, let the result appear, then describe what happened.
+Use this sequence in both halves, even when the action fails.
+
+| Before the action, say this | Then do this |
+|---|---|
+| "I'll click Edit draft to open the form." | Click **Edit draft** and wait for the form. |
+| "Now I'll press Enter to save the form." | Press **Enter** and show the keycap. |
+| "I'll press Escape to return to the draft list." | Close the dialog with **Escape**. |
+| "I'll swipe left to see the next photo." | Swipe and let the next photo settle. |
+
+Give each transition its own beat. Use `sayThen()` to wait for the recorded
+line and a short pause before starting the action. Wait for the destination
+inside the callback. Use `say()` for commentary or setup that can happen
+during speech, such as typing a title into the current form.
+
+```js
+await sayThen('open', async () => {
+  await clickWithCursor(page.getByRole('button', { name: 'Edit draft' }));
+  await page.getByLabel('Title').waitFor();
+});
+await say('type', setUpTheScenario);
+await sayThen('save', () => pressWithKeycap('Enter'));
+```
+
+In the sample kit, set `"key": "Enter"` on both `b2` and `b4` to submit
+the focused field by keyboard. Update the spoken lines and captions to
+match. For shortcuts, use a Playwright key such as `Meta+b` and an optional
+`"keyLabel": "⌘ B"`. Keep key names out of ordinary typed text.
+
 ## Order matters: narration first
 
-Generate every line **before** recording, measure each, then pace the capture to
-those durations. The reverse means re-recording video every time a sentence
-changes. Audio and footage stay separate until the final mux, so re-voicing
-never costs a re-record.
+Generate every line **before** recording and pace the capture to the measured
+durations. If a new take changes the timing, record the affected segment again.
 
 `clone.py` → `record.mjs` → `calibrate.py` → `assemble.sh`.
 
@@ -158,11 +230,10 @@ never costs a re-record.
 Getting narration and sound to land correctly needs both of these. Each was a
 real bug, not a precaution.
 
-**Beats are not the sum of their lines.** A video beat runs for
-`max(action, narration) + pad`. Concatenating audio back-to-back means beat N
-starts at the sum of the *lines* before it, so every action that outruns its
-line pushes the audio further ahead. `record.mjs` logs each beat's measured
-start and `assemble.sh` places each line at that offset.
+**Use measured beat starts.** A `sayThen()` beat includes the time the
+action takes after the line ends. Setup can also outlast a line.
+`record.mjs` logs each beat's start and `assemble.sh` places the narration
+at that offset.
 
 **Node's clock is not the video's.** Capture begins after `newPage()` returns,
 so raw timestamps put every sound late. `record.mjs` flashes a magenta marker at
@@ -196,18 +267,47 @@ on the reference build: **~75ms, consistent to 3ms** across recordings.
 
 ## On-screen affordances
 
-Playwright's synthetic input is invisible, so a recording of it looks like
-things happening by themselves. All four are `document.body` overlays:
+Playwright hides synthetic input. Use these cues to show what caused each change.
 
-- **Cursor** — eases to each target, pulses on click, parks somewhere sensible
-  after. Without it, clicks read as spontaneous.
-- **Keycaps** — `⌘ B Bold` while the shortcut fires. A formatting change is a
-  few pixels of text and is over before a viewer sees what caused it. Hold
-  ~900ms *after* the key so the change lands while they are still looking.
+- **Cursor** — Use `clickWithCursor()` to record the pointer path. Assembly
+  draws a mouse arrow and pulses a ring at its tip in sync with the click.
+- **Keycaps** — Use `pressWithKeycap('Enter')` or `pressWithKeycap('Meta+b', '⌘ B')`
+  for action keys. The keycap stays visible for 900 ms across page loads,
+  even with `CAPTIONS=off`. Use `pressSequentially()` for ordinary typing.
 - **Outcome badges** — a cross and a tick in a corner, marking the pain and the
   fix.
 - **Captions** — drop them when there is narration. Two channels saying the
   same thing at once is worse than either alone (`CAPTIONS=off`).
+
+## Cut screens
+
+Use `CARD_BEFORE` and `CARD_AFTER` for the titles. Set `CARD_BEFORE_SUB`
+and `CARD_AFTER_SUB` to tell the viewer what to watch for in each clip.
+
+The kit uses the presenter's `cards.css` if present. Set `CARD_THEME` to
+an absolute CSS path for a single run, or use `CARD_THEME=default` for
+the original dark cards. The [SSW](kit/themes/ssw.css),
+[Signal](kit/themes/signal.css) and [TinaCMS](kit/themes/tinacms.css)
+themes all show ❌ before the fix and ✅ after it. Use Signal for unbranded cards.
+
+To preview the SSW theme in the working kit, run this command. Inspect
+the card and cursor PNGs in `cards/`.
+
+```bash
+APP_DIR=/path/to/app CARD_THEME="$PWD/themes/ssw.css" node cards.mjs
+```
+
+Use the same settings with `./assemble.sh` or `./harness.sh`. Assembly
+renders both cards again. You can change the theme without recording again.
+Style `body[data-card="before"]` and `body[data-card="after"]` separately.
+Use `h1` for the title, `p` for the subtitle, and `.rule` for the accent.
+The pointer and click ring use the background colour of `.rule`. To override
+it, set `--cursor-color` on `body` or on the selector for either card.
+The intro uses the before colour. If an older recording already shows
+the circular cursor, record it once with the new kit.
+To show the mark in a pseudo-element, set `content: var(--outcome)` and
+`font-family: var(--emoji-font)`.
+Chromium renders offline. Use system fonts and embed any images in the CSS.
 
 ## Sound
 
@@ -267,10 +367,24 @@ rather than trusted blind. A line that fails all four attempts is marked
 `STILL CUT` or `STILL RISING` and kept, because the best of four is still the
 best available.
 
-## Verifying without eyes or ears
+## Verify the result
 
-An agent cannot watch or listen. Every defect in this build was caught by
-measuring, and several were introduced by *assuming* instead.
+To check the stock kit before you adapt it, run the smoke test with a local
+Playwright installation. It records a fixture and checks the decoded video
+and audio with the avatar enabled and disabled. It skips voice cloning.
+
+```bash
+APP_DIR=/path/to/app "${DONE_VIDEO_HOME:-$HOME/.done-video}/.venv/bin/python" \
+  "$CLAUDE_PLUGIN_ROOT/tests/smoke.py"
+```
+
+Check the finished demo separately. Inspect both cut screens for clipped text.
+Confirm the opening and closing words match the presenter's saved lines.
+Inspect frames during a loud word and a pause. Check that each explanation
+finishes before the control fires. Check the pointer or keycap at the action
+and the new screen immediately afterwards.
+Keep the cursor, controls, and outcome visible. If the head covers a result,
+override that beat and reassemble.
 
 ```bash
 # Channel balance — per-channel RMS in windows. Any window >6 dB apart is a bug.
@@ -362,8 +476,9 @@ and switching presenter means a new reference plus its exact transcript.
 - [ ] Pain shown before the solution, same steps both halves
 - [ ] Outro names what was built, then signs off
 - [ ] Every beat's visuals match its narration (frame-checked)
+- [ ] The viewer hears the action and its purpose before each screen change.
+- [ ] Action keys show a keycap, even with narration captions off.
+- [ ] If present, the avatar speaks with the narration and leaves the demo visible.
 - [ ] Channels balanced, audio normalised, no clipped final word
 - [ ] Repo back on its original ref, tree clean, nothing saved by the run
 - [ ] No dev server left running
-
-A talking-head intro or outro is not built. See notes.md for the research.

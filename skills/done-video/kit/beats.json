@@ -14,14 +14,14 @@
   {
     "id": "b1",
     "segment": "before",
-    "caption": "Setting the scene",
-    "text": "Name what you are doing before you do it, so the action confirms the words."
+    "caption": "Enter a title",
+    "text": "I'll type a new title."
   },
   {
     "id": "b2",
     "segment": "before",
-    "caption": "The ordinary step that breaks",
-    "text": "Describe the step as ordinary. The viewer has to believe they would have done the same."
+    "caption": "Save the form",
+    "text": "Now I'll click Save to keep the new title."
   },
   {
     "id": "b3",
@@ -32,8 +32,8 @@
   {
     "id": "b4",
     "segment": "after",
-    "caption": "The same steps, with the fix",
-    "text": "The same steps, with the fix applied."
+    "caption": "Save the form again",
+    "text": "With the fix in place, I'll click Save again to keep the new title."
   },
   {
     "id": "b5",

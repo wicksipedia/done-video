@@ -1,0 +1,17 @@
+{
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "overused-font",
+        "value": "helvetica",
+        "files": [
+          "skills/done-video/kit/themes/ssw.css"
+        ],
+        "createdAt": "2026-12-13T07:18:59.917Z",
+        "reason": "Agent: Helvetica is the offline fallback for Helvetica Neue in the SSW theme. SSW identifies Helvetica Neue LT Pro 95 as its logo typeface."
+      }
+    ]
+  }
+}

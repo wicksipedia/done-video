@@ -14,6 +14,17 @@ if [ -z "${PYTHON:-}" ] && [ -x "$DONE_VIDEO_HOME/.venv/bin/python" ]; then
 fi
 PYTHON="${PYTHON:-./.venv/bin/python}"
 
+if [ "${AVATAR_DIR:-}" = off ]; then
+  avatar=""
+elif [ -n "${AVATAR_DIR+x}" ]; then
+  [ -d "$AVATAR_DIR" ] || { echo "AVATAR_DIR $AVATAR_DIR is not a directory" >&2; exit 1; }
+  avatar=$AVATAR_DIR
+elif [ -d "$DONE_VIDEO_HOME/avatar" ]; then
+  avatar="$DONE_VIDEO_HOME/avatar"
+else
+  avatar=""
+fi
+
 # A short filtered noise burst. Generated rather than sourced so there is no
 # sample to license, and quiet enough to sit under the narration.
 # Prefer a supplied click recording; fall back to a synthesised one so this
@@ -36,6 +47,7 @@ secs_to_ms() { awk -v s="$1" 'BEGIN { printf "%d", s * 1000 }'; }
 
 # Recorded timings are on Node's clock; this moves them onto the video's.
 "$PYTHON" calibrate.py intro before after
+node cards.mjs >/dev/null
 
 # Each narration line is placed at the offset the recorder measured for its
 # beat, not at the sum of the lines before it. An action that runs longer than
@@ -84,14 +96,40 @@ build_segment() {
     nspeech=$((nspeech + 1)); idx=$((idx + 1))
   done < <(jq -r '.stingers // [] | .[] | "\(.kind) \(.at)"' "$timeline")
 
-  local graph
-  graph="[0:v]scale=1920:1080:flags=lanczos,fps=30[v];"
-  graph+="$(IFS=';'; echo "${filters[*]}");"
+  local graph="[0:v]scale=1920:1080:flags=lanczos,fps=30:start_time=0"
+  if jq -e '.cursor | length > 0' "$timeline" >/dev/null; then
+    local card=before
+    if [ "$name" = after ]; then card=after; fi
+    # Each 80px pose has its tip at (24, 24). A marker without coordinates hides it.
+    jq -r --argjson trim "$trim" '
+      .cursor[] |
+      ([.at - $trim, 0] | max) as $t |
+      (((.x // -1) * 1920 | round) - 24) as $x |
+      (((.y // -1) * 1080 | round) - 24) as $y |
+      (if .pressed then 80 else 0 end) as $pose |
+      "\($t) overlay@pointer x \($x), overlay@pointer y \($y), crop@pose y \($pose);"
+    ' "$timeline" > "$work/$name.cmd"
+    inputs+=(-loop 1 -framerate 30 -i "cards/cursor-$card.png")
+    graph+="[screen];[$idx:v]sendcmd=f='$work/$name.cmd',crop@pose=80:80:0:0[pointer];"
+    graph+="[screen][pointer]overlay@pointer=x=-80:y=-80:shortest=1"
+    idx=$((idx + 1))
+  fi
+  while read -r key start; do
+    inputs+=(-i "cards/keycap-$name-$key.png")
+    graph+="[base$key];[base$key][$idx:v]overlay=x=(W-w)/2:y=H-h-110:enable='between(t,$start,$start+0.9)'"
+    idx=$((idx + 1))
+  done < <(jq -r --argjson trim "$trim" '.keycaps | to_entries[] | "\(.key) \(.value.at - $trim)"' "$timeline")
+  if [ -n "$avatar" ]; then
+    "$PYTHON" avatar.py "$avatar" "$name" "$trim" "$work/$name-avatar.mov"
+    inputs+=(-i "$work/$name-avatar.mov")
+    graph+="[bg];[bg][$idx:v]overlay=x=0:y=H-h-32"
+  fi
+  graph+="[v];$(IFS=';'; echo "${filters[*]}");"
   # Normalise the narration on its own. Running loudnorm across the whole mix
   # rides the gain up around a click sitting in silence, which is how a "subtle"
   # click ends up near full scale.
   graph+="${speech}amix=inputs=${nspeech}:normalize=0:dropout_transition=0,"
-  graph+="loudnorm=I=-16:TP=-1.5:LRA=11[speech];"
+  graph+="loudnorm=I=-16:TP=-1.5:LRA=11,aresample=44100,asetpts=N/SR/TB[speech];"
   if [ "$nclicks" -gt 0 ]; then
     graph+="${clicks}amix=inputs=${nclicks}:normalize=0:dropout_transition=0,"
     # ~18 dB under the narration peaks: audible on laptop speakers without
@@ -110,34 +148,30 @@ build_segment() {
   ffmpeg -v error -y "${inputs[@]}" \
     -filter_complex "$graph" -map '[v]' -map '[a]' -shortest \
     -c:v libx264 -preset slow -crf 20 -pix_fmt yuv420p \
-    -c:a aac -b:a 160k "$work/$name.mp4"
+    -c:a pcm_s16le -ar 44100 -ac 2 "$work/$name.mov"
 }
 
 build_segment intro
 build_segment before
 build_segment after
 
-# Title cards between the halves so the cut reads as deliberate. Rendered by
-# cards.mjs, because this ffmpeg has no libfreetype and so no drawtext.
-node cards.mjs >/dev/null
-
 card() {
   local out=$1 png=$2
   ffmpeg -v error -y -loop 1 -t 2.2 -i "$png" \
     -f lavfi -t 2.2 -i "anullsrc=channel_layout=stereo:sample_rate=44100" \
     -vf "fps=30,format=yuv420p" \
-    -c:v libx264 -preset slow -crf 20 -c:a aac -b:a 160k "$out"
+    -c:v libx264 -preset slow -crf 20 -c:a pcm_s16le "$out"
 }
 
-card "$work/card-before.mp4" cards/card-before.png
-card "$work/card-after.mp4" cards/card-after.png
+card "$work/card-before.mov" cards/card-before.png
+card "$work/card-after.mov" cards/card-after.png
 
 for part in intro card-before before card-after after; do
-  printf "file '%s'\n" "$work/$part.mp4" >>"$work/parts.txt"
+  printf "file '%s'\n" "$work/$part.mov" >>"$work/parts.txt"
 done
 
 out="${OUT_NAME:-done-video}.mp4"
-ffmpeg -v error -y -f concat -safe 0 -i "$work/parts.txt" -c copy "$out"
+ffmpeg -v error -y -f concat -safe 0 -i "$work/parts.txt" -c:v copy -c:a aac -b:a 160k "$out"
 echo "wrote $PWD/$out"
 ffprobe -v error -show_entries format=duration:stream=width,height,codec_name \
   -of default=noprint_wrappers=1 "$out"

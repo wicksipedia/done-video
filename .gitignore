@@ -3,6 +3,7 @@ __pycache__/
 
 # Supplied by the presenter, never committed: this is someone's voice.
 skills/done-video/kit/voice/
+skills/done-video/kit/avatar/
 
 # Produced by a run.
 audio/

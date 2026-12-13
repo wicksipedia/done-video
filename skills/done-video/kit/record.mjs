@@ -49,7 +49,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
  * the video beat longer than the audio beat, and concatenating the lines
  * back-to-back would let the narration run ahead a little more on every beat.
  */
-const timeline = { beats: [], clicks: [], stingers: [] };
+const timeline = { beats: [], clicks: [], cursor: [], keycaps: [], stingers: [] };
 
 /** Shows the outcome badge and logs when its stinger should play. */
 const badge = async (kind) => {
@@ -75,37 +75,6 @@ const context = await browser.newContext({
  * would take an overlay inside it down at the exact moment it matters.
  */
 await context.addInitScript(() => {
-  // Playwright's synthetic input never draws a pointer, so clicks look like
-  // things happening by themselves. This draws one and moves it under the same
-  // rule as the caption: attached to <body>, so it outlives React unmounting.
-  window.__cursor = (x, y, clicking) => {
-    let el = document.getElementById('__cursor');
-    if (!el) {
-      el = document.createElement('div');
-      el.id = '__cursor';
-      el.style.cssText = [
-        'position:fixed',
-        'z-index:2147483646',
-        'width:22px',
-        'height:22px',
-        'margin:-3px 0 0 -3px',
-        'border-radius:50%',
-        'background:rgba(17,17,17,.28)',
-        'border:2px solid rgba(255,255,255,.95)',
-        'box-shadow:0 2px 8px rgba(0,0,0,.45)',
-        'pointer-events:none',
-        'transition:transform 90ms ease-out,background 120ms ease-out',
-      ].join(';');
-      document.body.appendChild(el);
-    }
-    el.style.left = `${x}px`;
-    el.style.top = `${y}px`;
-    el.style.transform = clicking ? 'scale(.6)' : 'scale(1)';
-    el.style.background = clicking
-      ? 'rgba(236,72,21,.85)'
-      : 'rgba(17,17,17,.28)';
-  };
-
   // Same rule as the caption: attached to <body>, because the failure this
   // marks is the one that unmounts React's own root.
   window.__badge = (kind) => {
@@ -131,40 +100,6 @@ await context.addInitScript(() => {
     document.body.appendChild(el);
     requestAnimationFrame(() => {
       el.style.transform = 'scale(1)';
-      el.style.opacity = '1';
-    });
-  };
-
-  // Formatting applied by shortcut changes a few pixels of text and is over
-  // before a viewer can see what caused it. Show the key that did it.
-  window.__keycap = (label) => {
-    const old = document.getElementById('__keycap');
-    if (old) old.remove();
-    if (!label) return;
-    const el = document.createElement('div');
-    el.id = '__keycap';
-    el.textContent = label;
-    el.style.cssText = [
-      'position:fixed',
-      'left:50%',
-      'bottom:56px',
-      'transform:translateX(-50%) scale(.7)',
-      'z-index:2147483646',
-      'padding:14px 26px',
-      'border-radius:14px',
-      'background:rgba(20,20,22,.92)',
-      'border:1px solid rgba(255,255,255,.22)',
-      'box-shadow:0 8px 26px rgba(0,0,0,.45)',
-      'color:#fff',
-      'font:600 40px/1 ui-sans-serif,system-ui,-apple-system,sans-serif',
-      'letter-spacing:2px',
-      'opacity:0',
-      'pointer-events:none',
-      'transition:transform 160ms cubic-bezier(.2,1.5,.4,1),opacity 130ms ease-out',
-    ].join(';');
-    document.body.appendChild(el);
-    requestAnimationFrame(() => {
-      el.style.transform = 'translateX(-50%) scale(1)';
       el.style.opacity = '1';
     });
   };
@@ -221,23 +156,55 @@ await sleep(150);
 // same thing at once is worse than either alone.
 const CAPTIONS = process.env.CAPTIONS !== 'off';
 
-const say = async (id, action) => {
+let protecting = null;
+const protect = async (locator) => {
+  const box = await locator.boundingBox();
+  const view = page.viewportSize();
+  if (box && protecting) {
+    protecting.push({
+      x: box.x / view.width,
+      y: box.y / view.height,
+      width: box.width / view.width,
+      height: box.height / view.height,
+    });
+  }
+  return box;
+};
+
+const say = async (id, during, after) => {
   const { seconds, caption, pauseAfter = 0 } = beat(id);
+  protecting = [];
   const started = Date.now();
   const startedAt = elapsed();
   if (CAPTIONS) {
     await page.evaluate((t) => window.__caption(t), caption);
   }
-  if (action) await action();
+  if (during) await during();
   const remaining = seconds * 1000 + BEAT_PAD - (Date.now() - started);
   if (remaining > 0) await sleep(remaining);
+  if (after) await after(beat(id));
   // Silence the next line has to wait for. The synthesiser runs sentences
   // together, so a beat that needs to land gets its gap declared here.
   if (pauseAfter) await sleep(pauseAfter);
-  timeline.beats.push({ id, start: startedAt, end: elapsed() });
+  const covered = protecting.length ? { protect: protecting } : {};
+  protecting = null;
+  timeline.beats.push({ id, start: startedAt, end: elapsed(), ...covered });
 };
 
-/** Eases the drawn cursor to a point so the eye can follow it. */
+const sayThen = (id, action, setup) => say(id, setup, action);
+
+// Keep the pointer out of the raw footage so assembly can change its colour.
+const logCursor = (x, y, pressed = false, at = elapsed()) => {
+  const { width, height } = page.viewportSize();
+  timeline.cursor.push({ at, x: x / width, y: y / height, pressed });
+};
+const hideCursor = () => {
+  if (timeline.cursor.at(-1)?.x != null) timeline.cursor.push({ at: elapsed() });
+};
+page.on('framenavigated', (frame) => {
+  if (frame === page.mainFrame()) hideCursor();
+});
+
 let cursorAt = { x: 40, y: 40 };
 const moveCursorTo = async (x, y, steps = 18) => {
   const from = cursorAt;
@@ -247,7 +214,7 @@ const moveCursorTo = async (x, y, steps = 18) => {
     const e = t < 0.5 ? 2 * t * t : 1 - (-2 * t + 2) ** 2 / 2;
     const px = from.x + (x - from.x) * e;
     const py = from.y + (y - from.y) * e;
-    await page.evaluate(([a, b]) => window.__cursor(a, b, false), [px, py]);
+    logCursor(px, py);
     await sleep(16);
   }
   cursorAt = { x, y };
@@ -257,21 +224,19 @@ const moveCursorTo = async (x, y, steps = 18) => {
 /** Moves the drawn cursor onto the target, pulses it, then clicks for real. */
 const clickWithCursor = async (locator) => {
   await locator.scrollIntoViewIfNeeded();
-  const box = await locator.boundingBox();
+  const box = await protect(locator);
   if (!box) throw new Error('Cannot click a locator with no box');
   const x = box.x + box.width / 2;
   const y = box.y + box.height / 2;
   await moveCursorTo(x, y);
   await sleep(180);
-  await page.evaluate(([a, b]) => window.__cursor(a, b, true), [x, y]);
-  // Logged at the visual press, which is where the click sound belongs. Keep
-  // the press short so the colour change, the sound and the UI reacting all
-  // read as one gesture rather than three events.
-  timeline.clicks.push(elapsed());
+  const at = elapsed();
+  logCursor(x, y, true, at);
+  timeline.clicks.push(at);
   await sleep(70);
   await locator.click();
   await sleep(110);
-  await page.evaluate(([a, b]) => window.__cursor(a, b, false), [x, y]);
+  if (timeline.cursor.at(-1)?.pressed) logCursor(x, y);
   await sleep(120);
 };
 
@@ -280,6 +245,13 @@ const press = async (key, times = 1, delay = KEY_DELAY) => {
     await page.keyboard.press(key);
     await sleep(delay);
   }
+};
+
+const pressWithKeycap = async (key, label = key) => {
+  hideCursor();
+  timeline.keycaps.push({ at: elapsed(), label });
+  await page.keyboard.press(key);
+  await sleep(900);
 };
 
 /**
@@ -293,10 +265,9 @@ const navigate = (key, times = 1) => press(key, times, NAV_DELAY);
  * Everything above is reusable. Everything below is one app's DOM and one bug's
  * reproduction steps, and is meant to be rewritten for each video.
  *
- * Two rules the rest of the pipeline depends on:
- *   - every beat id in beats.json is played exactly once, by say()
- *   - clicks go through clickWithCursor(), so the drawn pointer and the click
- *     sound land together
+ * The rest of the pipeline depends on these rules.
+ *   - Play each beat once. Use sayThen() for actions that change the screen.
+ *   - Use clickWithCursor() for clicks and pressWithKeycap() for action keys.
  * ------------------------------------------------------------------------ */
 
 /** Puts the app in the state the demo starts from. Identical on both refs. */
@@ -324,15 +295,23 @@ const openTheThing = async () => {
 const setUpTheScenario = async () => {
   // Replace with the real steps. pressSequentially types visibly; a bare fill()
   // snaps the whole string in and reads as a jump cut.
-  await page.locator('input').first().pressSequentially('example', {
+  const input = page.locator('input').first();
+  await input.scrollIntoViewIfNeeded();
+  await protect(input);
+  await input.pressSequentially('example', {
     delay: KEY_DELAY,
   });
   await sleep(SETTLE);
 };
 
 /** The single action that breaks on BEFORE_REF and behaves on AFTER_REF. */
-const triggerTheBug = async () => {
-  await clickWithCursor(page.locator('button', { hasText: 'Save' }));
+const triggerTheBug = async ({ key, keyLabel }) => {
+  const save = page.locator('button', { hasText: 'Save' });
+  if (key) {
+    if (await save.isVisible()) await protect(save);
+    return pressWithKeycap(key, keyLabel);
+  }
+  await clickWithCursor(save);
   await sleep(900);
 };
 
@@ -359,7 +338,7 @@ if (SEGMENT === 'intro') {
 if (SEGMENT === 'before') {
   await openTheThing();
   await say('b1', setUpTheScenario);
-  await say('b2', triggerTheBug);
+  await sayThen('b2', triggerTheBug);
   await say('b3', async () => {
     // Hold on the failure long enough to register, not long enough to stall.
     await sleep(Math.min(900, MAX_STILL));
@@ -369,31 +348,24 @@ if (SEGMENT === 'before') {
 
 if (SEGMENT === 'after') {
   await openTheThing();
-  await say('b4', async () => {
-    await setUpTheScenario();
-    await triggerTheBug();
-  });
+  await sayThen('b4', triggerTheBug, setUpTheScenario);
   await say('b5', async () => {
     await sleep(600);
     await badge('pass');
   });
   // The close was landing too fast. Give the last two lines room either side so
   // the video settles instead of stopping.
-  await say('b6', async () => {
-    await sleep(2200);
-    // The badge belongs to the demo, not to the sign-off.
-    await page.evaluate(() => window.__badge(null));
-    await page.goto(PR_URL, { waitUntil: 'domcontentloaded' });
-    await sleep(1400);
-  });
+  await say('b6');
+  await page.evaluate(() => window.__badge(null));
+  await page.goto(PR_URL, { waitUntil: 'domcontentloaded' });
+  await sleep(400);
   await say('b7', () => sleep(600));
   await sleep(1200);
 }
 
+hideCursor();
 await page.evaluate(() => {
   document.getElementById('__caption')?.remove();
-  document.getElementById('__cursor')?.remove();
-  document.getElementById('__keycap')?.remove();
   document.getElementById('__badge')?.remove();
 });
 const video = page.video();

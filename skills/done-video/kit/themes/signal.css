@@ -1,0 +1,50 @@
+body {
+  --paper: #501c2b;
+  --ink: #ffab8e;
+  --mark: polygon(0 19%, 19% 0, 50% 31%, 81% 0, 100% 19%, 69% 50%,
+                  100% 81%, 81% 100%, 50% 69%, 19% 100%, 0 81%, 31% 50%);
+  align-items: flex-start;
+  padding: 0 9%;
+  background: var(--paper);
+  color: #fffaf0;
+  gap: 32px;
+  overflow: hidden;
+}
+
+body[data-card="after"] {
+  --paper: #073e3b;
+  --ink: #8be5bc;
+  --mark: polygon(0 52%, 17% 35%, 38% 56%, 83% 11%, 100% 28%, 38% 90%);
+}
+
+body::before {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 80%;
+  transform: translate(-50%, -50%);
+  width: 60vw;
+  aspect-ratio: 1;
+  background: var(--ink);
+  clip-path: var(--mark);
+  opacity: .12;
+}
+
+body::after {
+  content: var(--outcome);
+  position: absolute;
+  top: 50%;
+  left: 80%;
+  transform: translate(-50%, -50%);
+  font: 360px/1 var(--emoji-font);
+}
+
+.rule { background: var(--ink); height: 6px; }
+
+h1, p {
+  max-width: 48vw;
+  text-wrap: balance;
+}
+
+h1 { font-size: 130px; line-height: 1; letter-spacing: -.04em; }
+p { color: var(--ink); font-size: 48px; letter-spacing: -.02em; }

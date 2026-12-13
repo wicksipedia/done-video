@@ -1,9 +1,10 @@
 # Notes
 
-## Talking head
+## Photorealistic talking heads
 
-SSW's rule wants a face on the intro and outro. Not built yet; researched
-August 2026 and parked. Three findings worth keeping.
+The [local avatar](SKILL.md#local-avatar) uses illustrated mouth poses.
+These research notes from August 2026 cover a separate option for animating
+photographic footage.
 
 **Lip sync does not save you a filming session.** LatentSync, MuseTalk and
 Wav2Lip all edit mouths in footage you supply — they need video of the
@@ -45,10 +46,6 @@ run, at the cost of sending a likeness to a third party.
 > `pubple/LatentSync-Mac` is not a Mac port. It is an untouched snapshot of
 > upstream with "-Mac" in the name: zero commits of its own, README unmodified,
 > no MPS code. Diff a fork against its parent before believing its name.
-
-A cheaper approximation, if the mouth does not have to match the words: two
-short loops, talking and idle, swapped on the narration timings already in the
-calibrated timeline. Corner PiP reads fine at ~280px.
 
 ## Open questions
 

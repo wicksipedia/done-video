@@ -25,8 +25,51 @@ Then ask for a done video of a fix, and the skill takes it from there.
 4. Measures the offset between Node's clock and the video's, places each line at
    the beat it belongs to, mixes, and concatenates with title cards.
 
-The capture carries a drawn cursor, keycaps for shortcuts, and outcome badges,
-because Playwright's synthetic input is otherwise invisible.
+Before a screen change, the narrator names the action and its purpose.
+For example, you hear "I'll click Edit draft to open the form" before
+the pointer moves. A ring marks the click. For keyboard actions, you hear
+"Now I'll press Enter to save the form" before the Enter keycap appears.
+Keycaps stay visible across page loads even with captions off.
+See [the recording examples](skills/done-video/SKILL.md#explain-each-screen-change-before-it-happens).
+
+## Add a local avatar
+
+Put two square PNGs in `~/.done-video/avatar/`. Use the same transparent
+canvas and head position for both. Name the resting pose `closed.png` and the
+speaking pose `open.png`. You can add `small.png` and `wide.png` for quieter
+and louder syllables. Only the mouth should change.
+
+The avatar sits at the bottom right. It moves left for steps that use that
+corner and returns when the corner is clear. The mouth follows the volume of
+the narration, so clicks and music cues leave it still. The renderer runs
+locally. No portraits ship with the plugin.
+
+Set `AVATAR_DIR` to another presenter's folder or use `AVATAR_DIR=off` to
+record without a head. If you skip setup, the video has no avatar.
+See [the skill](skills/done-video/SKILL.md#local-avatar) for placement controls.
+
+## Theme the cut screens
+
+All three themes work offline and show ❌ before the fix and ✅ after it.
+
+- [SSW](skills/done-video/kit/themes/ssw.css) pairs the SSW logo with a charcoal panel.
+- [Signal](skills/done-video/kit/themes/signal.css) switches from burgundy to teal.
+- [TinaCMS](skills/done-video/kit/themes/tinacms.css) puts the marks in a speech bubble above the Tina llama.
+
+The arrow and click ring use the accent colour on each card. SSW uses red,
+TinaCMS uses orange, and Signal changes from coral to mint. To choose a
+different pointer colour in your stylesheet, set `body { --cursor-color: #cc4141; }`.
+
+To use SSW for one video, run this in your working copy of the kit.
+
+```bash
+APP_DIR=/path/to/app CARD_THEME="$PWD/themes/ssw.css" ./assemble.sh
+```
+
+Save a stylesheet at `~/.done-video/cards.css` to use it for all your demos.
+Use `CARD_THEME=default` to return to the original dark cards. See
+[Cut screens](skills/done-video/SKILL.md#cut-screens) for the CSS selectors
+and title settings.
 
 ## Choose a voice delivery
 
@@ -59,7 +102,29 @@ ten seconds of clean single-speaker audio, plus a word-for-word transcript of
 that exact cut. The skill walks through cutting and transcribing it, and the
 pipeline stops with instructions if it is missing.
 
-Reference audio lives in a gitignored directory and is never committed.
+Keep voice references and avatar poses outside the repository. Save your
+usual introduction in `~/.done-video/voice/intro.txt` beside `signoff.txt`.
+The skill copies those lines into the script. Set `DONE_VIDEO_HOME` to
+change the shared home for the voice, avatar, and card theme.
+
+## Check the kit
+
+Run this from the repository root with the Python environment you use for
+the kit. Point `APP_DIR` at a project with Playwright and Chromium installed.
+
+```bash
+APP_DIR=/path/to/app ~/.done-video/.venv/bin/python tests/smoke.py
+~/.done-video/.venv/bin/python tests/test_delivery.py
+```
+
+The test clicks Save and submits a form with Enter on local pages.
+It uses generated tones and coloured squares in a temporary directory.
+It decodes the MP4 to check narration timing, mouth movement, placement,
+pointer colour, click animation, and the Enter keycap across a page load.
+It also checks the marks and pointer colours on all three themes and
+renders the default cards with the avatar disabled.
+It needs no voice model, personal artwork, running server, or git checkouts.
+The delivery test uses synthetic pitch sweeps to check which take the kit keeps.
 
 ## Licence
 

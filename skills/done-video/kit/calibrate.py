@@ -15,7 +15,7 @@ import numpy as np
 
 W, H, FPS = 256, 144, 30
 # The click file's transient is not at its first sample, so the file has to
-# start slightly early for the peak itself to land on the colour change.
+# start slightly early for the peak itself to land on the pointer press.
 PEAK_OFFSET = 0.0098
 
 
@@ -80,10 +80,11 @@ def main() -> int:
         timeline['clicks'] = [
             max(0.0, c + offset - PEAK_OFFSET) for c in timeline['clicks']
         ]
-        timeline['stingers'] = [
-            {**s, 'at': max(0.0, s['at'] + offset)}
-            for s in timeline.get('stingers', [])
-        ]
+        for track in ('stingers', 'cursor', 'keycaps'):
+            timeline[track] = [
+                {**event, 'at': max(0.0, event['at'] + offset)}
+                for event in timeline.get(track, [])
+            ]
         timeline['offset'] = offset
         out = path.with_suffix('.calibrated.json')
         out.write_text(f'{json.dumps(timeline, indent=2)}\n')
